@@ -28,9 +28,9 @@ export async function resultsPNG(g, page) {
   box.innerHTML = resultsHTML(g, page, Date.now(), W); document.body.append(box); const H = Math.ceil(box.scrollHeight);
   box.style.cssText = `width:${W}px;height:${H}px`; const xml = new XMLSerializer().serializeToString(box); box.remove();
   const style = (await (cssP ||= css())).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const cap = document.body.classList.contains('captain');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><body xmlns="http://www.w3.org/1999/xhtml" class="${cap ? 'captain' : ''}" style="margin:0;animation:none"><style>${style}</style>${xml}</body></foreignObject></svg>`;
+  const mode = document.body.classList.contains('captain') ? 'captain' : document.body.classList.contains('dark') ? 'dark' : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><body xmlns="http://www.w3.org/1999/xhtml" class="${mode}" style="margin:0;animation:none"><style>${style}</style>${xml}</body></foreignObject></svg>`;
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode(); await new Promise(r => setTimeout(r, 120)); // fonts inside the image settle
-  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d'); x.fillStyle = '#eef4f3'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d'); x.fillStyle = mode === 'dark' ? '#071d24' : '#eef4f3'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
   return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('The image could not be created'))), 'image/png'));
 }

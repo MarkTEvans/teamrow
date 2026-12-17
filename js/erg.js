@@ -4,8 +4,8 @@ const u16 = (d, i) => d.getUint16(i, true), u24 = (d, i) => d.getUint8(i) | d.ge
 
 // ---- packet parsers (pure, tested) ----
 export const pm5 = {
-  // General status: elapsed .01 s, distance .1 m
-  '0031': d => (d.byteLength >= 6 ? { time: u24(d, 0) / 100, dist: u24(d, 3) / 10 } : {}),
+  // General status: elapsed .01 s, distance .1 m, drag factor in the last byte (0 until the flywheel has been measured)
+  '0031': d => (d.byteLength >= 6 ? { time: u24(d, 0) / 100, dist: u24(d, 3) / 10, ...(d.byteLength >= 19 && d.getUint8(18) ? { drag: d.getUint8(18) } : {}) } : {}),
   // Additional status 1: stroke rate
   '0032': d => (d.byteLength >= 6 ? { spm: d.getUint8(5) === 255 ? 0 : d.getUint8(5) } : {}),
   // Additional status 2: total calories
@@ -41,7 +41,9 @@ export class Erg {
     setInterval(() => this._watch(), 1000);
   }
   // off | connecting | connected | reconnecting  (plus `silent` when connected without data)
-  _set(s) { this.state = s; this.onStatus(); }
+  _set(s) { this.state = s; if (s !== 'connected') this.drag = null; this.onStatus(); }
+  // Drag factor as text, or '' when there is none to show: only the PM5 (and the simulator) report it.
+  get dragText() { return this.state !== 'connected' || !(this.kind === 'pm5' || this.simOn) ? '' : `D: ${this.drag ?? '–'}`; }
   get silent() { return this.state === 'connected' && Date.now() - this.lastData > 6000; }
   static get supported() { return !!(globalThis.navigator && navigator.bluetooth); }
 
@@ -89,6 +91,7 @@ export class Erg {
         if (gen !== this.gen) return;
         const p = parse(ev.target.value), now = Date.now(); this.lastData = now;
         if (p.spm != null) this.spm = p.spm;
+        if (p.drag) this.drag = p.drag;
         if (p.st != null) sawStrokes = true;
         Object.assign(cum, p);
         // Consoles that never report a stroke count: estimate it from the stroke rate.
@@ -121,7 +124,7 @@ export class Erg {
       this.simTimer = setInterval(() => this._simTick(), 500); this._set('connected'); this.lastData = Date.now(); this._simTick();
     } else { this.simOn = false; clearInterval(this.simTimer); this.spm = 0; this._set('off'); }
   }
-  _simTick() { const now = Date.now(); this.lastData = now; const r = this.sim.step(now, this.who?.() ?? null); this.spm = r.spm; this.onReading(r); }
+  _simTick() { const now = Date.now(); this.lastData = now; const r = this.sim.step(now, this.who?.() ?? null); this.spm = r.spm; this.drag = r.drag; this.onReading(r); }
 }
 
 // Fake rower: each person has a typical pace and rate, drifts around it, starts hard and fades a little.
@@ -139,6 +142,6 @@ export class SimRower {
     const spm = this.speed > 1 ? rate + this.drift : 0;
     this.d += this.speed * dt; if (this.speed) this.t += dt; this.st += spm * dt / 60;
     this.cal += this.speed ? (300 + 4 * 2.8 * this.speed ** 3 * 0.8604) / 3600 * dt : 0;
-    return { src: 'sim', dist: Math.round(this.d * 10) / 10, time: Math.round(this.t * 100) / 100, st: Math.floor(this.st), cal: Math.floor(this.cal), spm: Math.max(0, spm) };
+    return { src: 'sim', dist: Math.round(this.d * 10) / 10, time: Math.round(this.t * 100) / 100, st: Math.floor(this.st), cal: Math.floor(this.cal), spm: Math.max(0, spm), drag: this.t > 3 ? 121 + Math.round(Math.sin(this.t / 40)) : null };
   }
 }

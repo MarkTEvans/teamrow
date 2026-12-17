@@ -56,6 +56,7 @@ const connectLabel = () => (g.set.machine === 'pm5' ? 'Connect PM5' : 'Connect r
 function drawStatus() {
   const s = erg.state, m = s === 'off' ? '' : s === 'connecting' ? 'Connecting…' : s === 'reconnecting' ? 'Reconnecting…' : erg.silent ? 'No data from erg' : 'ok';
   html($('status'), m === 'ok' ? '<span class="dot" role="img" aria-label="Connected"></span>' : `<button class="tb warn" data-connect>${m || connectLabel()}</button>`);
+  txt($('drag'), erg.dragText); show($('drag'), !!erg.dragText);
   if (m === 'ok') show($('notice'), false);
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-connect]')) connect(); });
@@ -290,7 +291,7 @@ function drawSettings() {
     <label class="f"><span>Team goal in meters</span><input type="number" id="sGoal" min="1" step="1" inputmode="numeric" value="${s.goal}" ${dis}></label>
     <button class="b" id="sClock">${g.started ? 'Restart clock' : 'Start clock'}</button></fieldset></div>
   <div class="c"><fieldset><legend>Rowers</legend>${s.rowers.map((r, i) => `<div class="f rw"><input type="color" data-col="${i}" value="${r.color}" aria-label="Color of rower ${i + 1}"><input type="text" data-nm="${i}" maxlength="14" value="${esc(r.name)}" aria-label="Name of rower ${i + 1}">${s.captainUnlocked ? `<label class="cb"><input type="checkbox" data-cap="${i}" ${s.captain === i ? 'checked' : ''}>Captain</label>` : ''}</div>`).join('')}</fieldset>
-  <fieldset><legend>Options</legend>${sw('alarm', 'Connection alarm')}${sw('alarmSound', 'Alarm sound')}${sw('autoResults', 'Show results at the end')}${sw('goalLane', 'Goal lane')}${sw('night', 'Night mode')}
+  <fieldset><legend>Options</legend>${sw('alarm', 'Connection alarm')}${sw('alarmSound', 'Alarm sound')}${sw('autoResults', 'Show results at the end')}${sw('goalLane', 'Goal lane')}${sw('dark', 'Dark mode')}${sw('night', 'Night mode')}
     <div class="f"><input type="time" id="nA" value="${s.nightStart}" aria-label="Night mode starts"><span style="flex:none">to</span><input type="time" id="nB" value="${s.nightEnd}" aria-label="Night mode ends"></div><div class="hint" id="nH"></div></fieldset></div>
   <div class="c one"><fieldset><legend>Data</legend><div class="bt"><button class="b p" id="dRes">${g.ev.ended ? 'Show results' : 'Results so far'}</button><button class="b" id="dEdit">Edit sessions</button><button class="b" id="dCsv">Export CSV</button><button class="b" id="dBak">Download backup</button><button class="b" id="dRest">Restore backup</button><button class="b d" id="dReset">Reset everything</button></div><input type="file" id="dFile" accept=".json,application/json" hidden></fieldset></div></div>`;
   drawErg(); nightHint();
@@ -393,8 +394,9 @@ function drawClock() {
 let lastFull = 0;
 function refresh(force) {
   const t = now(); lastFull = t; const st = g.stats(t), on = g.activeRower;
-  const cap = g.set.captainUnlocked && g.running && on != null && on === g.set.captain, changed = document.body.classList.contains('captain') !== cap; document.body.classList.toggle('captain', cap);
+  const cap = g.set.captainUnlocked && g.running && on != null && on === g.set.captain, changed = document.body.classList.contains('captain') !== cap || refresh.dark !== g.set.dark; refresh.dark = g.set.dark; document.body.classList.toggle('captain', cap);
   night = nightNow(g.set, new Date(t)); show($('nightTint'), night); $('app').classList.toggle('night', night && !cap);
+  document.body.classList.toggle('dark', g.set.dark && !cap); document.querySelector('meta[name=theme-color]').content = g.set.dark ? '#04141a' : '#0b2b33'; try { localStorage.setItem('teamrow.dark', g.set.dark ? '1' : ''); } catch {}
   const title = cap ? '✨ CAPTAIN ON DECK ✨' : g.eventName; txt($('evName'), title); if (document.title !== title) document.title = title;
   drawClock(); txt($('teamM'), fmtM(st.team.m));
   show($('pause'), g.started && !g.ev.ended); if (pauseAsk && t > pauseAsk) pauseAsk = 0; txt($('pause'), g.paused ? 'Resume' : pauseAsk ? 'Tap again to pause' : 'Pause'); $('pause').classList.toggle('warn', g.paused || !!pauseAsk);

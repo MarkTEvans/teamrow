@@ -47,7 +47,7 @@ const blank = () => ({ m: 0, st: 0, cal: 0, ms: 0, b: {} });
 export function defaultSettings() {
   return {
     eventName: '', hours: 24, goal: 320000, machine: 'pm5',
-    alarm: true, alarmSound: true, autoResults: true, goalLane: true,
+    alarm: true, alarmSound: true, autoResults: true, goalLane: true, dark: false,
     night: true, nightStart: '23:00', nightEnd: '05:00',
     captainUnlocked: false, captain: null,
     rowers: [['Rower 1', '#2a78d6'], ['Rower 2', '#e2620e'], ['Rower 3', '#0c9a86'], ['Rower 4', '#b8328f']]
@@ -82,7 +82,7 @@ export function sanitize(raw) {
     eventName: String(S.eventName ?? '').slice(0, 40), hours: num(S.hours, 24, 0.05, 72), goal: num(S.goal, D.goal, 1, 1e8),
     machine: S.machine === 'ftms' ? 'ftms' : 'pm5',
     alarm: bool(S.alarm, true), alarmSound: bool(S.alarmSound, true), autoResults: bool(S.autoResults, true),
-    goalLane: bool(S.goalLane, true), night: bool(S.night, true),
+    goalLane: bool(S.goalLane, true), dark: bool(S.dark, false), night: bool(S.night, true),
     nightStart: time(S.nightStart, D.nightStart), nightEnd: time(S.nightEnd, D.nightEnd),
     captainUnlocked: bool(S.captainUnlocked, false), captain: rower(S.captain),
     rowers: D.rowers.map((d, i) => {
