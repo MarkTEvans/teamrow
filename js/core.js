@@ -36,6 +36,11 @@ export const fmtHM = ms => {            // 5h 12m
   return h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : m ? `${m}m` : `${Math.floor(ms / 1000)}s`;
 };
 export const fmtClock = remainingMs => fmtDur(Math.ceil(remainingMs / 1000 - 1e-6) * 1000);
+// '#2A78D6', '2a78d6' or '2ad' -> '#2a78d6'; anything else -> null
+export function parseHex(t) {
+  const h = String(t).trim().replace(/^#/, '').toLowerCase();
+  return /^[0-9a-f]{6}$/.test(h) ? `#${h}` : /^[0-9a-f]{3}$/.test(h) ? '#' + [...h].map(c => c + c).join('') : null;
+}
 export const signed = (v, d = 0) => (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const lengthLabel = h => {
   if (h < 1) { const m = Math.round(h * 600) / 10; return `${m}-Minute`; }

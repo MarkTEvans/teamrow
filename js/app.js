@@ -1,4 +1,4 @@
-import { Engine, defaultState, sanitize, fmtM, fmtPace, fmtDur, fmtClock, fmtHM, pace, signed, nightNow, UNDO_MS } from './core.js';
+import { Engine, defaultState, sanitize, fmtM, fmtPace, fmtDur, fmtClock, fmtHM, pace, signed, parseHex, nightNow, UNDO_MS } from './core.js';
 import { Erg } from './erg.js';
 import * as store from './store.js';
 import * as snd from './audio.js';
@@ -290,7 +290,7 @@ function drawSettings() {
     <label class="f"><span>Length in hours</span><input type="number" id="sHours" min="0.05" max="72" step="any" inputmode="decimal" value="${+s.hours.toFixed(4)}" ${dis}></label>
     <label class="f"><span>Team goal in meters</span><input type="number" id="sGoal" min="1" step="1" inputmode="numeric" value="${s.goal}" ${dis}></label>
     <button class="b" id="sClock">${g.started ? 'Restart clock' : 'Start clock'}</button></fieldset></div>
-  <div class="c"><fieldset><legend>Rowers</legend>${s.rowers.map((r, i) => `<div class="f rw"><input type="color" data-col="${i}" value="${r.color}" aria-label="Color of rower ${i + 1}"><input type="text" data-nm="${i}" maxlength="14" value="${esc(r.name)}" aria-label="Name of rower ${i + 1}">${s.captainUnlocked ? `<label class="cb"><input type="checkbox" data-cap="${i}" ${s.captain === i ? 'checked' : ''}>Captain</label>` : ''}</div>`).join('')}</fieldset>
+  <div class="c"><fieldset><legend>Rowers</legend>${s.rowers.map((r, i) => `<div class="f rw"><input type="color" data-col="${i}" value="${r.color}" aria-label="Color of rower ${i + 1}"><input type="text" class="hex" data-hex="${i}" maxlength="7" value="${r.color.toUpperCase()}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Hex color of rower ${i + 1}"><input type="text" data-nm="${i}" maxlength="14" value="${esc(r.name)}" aria-label="Name of rower ${i + 1}">${s.captainUnlocked ? `<label class="cb"><input type="checkbox" data-cap="${i}" ${s.captain === i ? 'checked' : ''}>Captain</label>` : ''}</div>`).join('')}</fieldset>
   <fieldset><legend>Options</legend>${sw('alarm', 'Connection alarm')}${sw('alarmSound', 'Alarm sound')}${sw('autoResults', 'Show results at the end')}${sw('goalLane', 'Goal lane')}${sw('dark', 'Dark mode')}${sw('night', 'Night mode')}
     <div class="f"><input type="time" id="nA" value="${s.nightStart}" aria-label="Night mode starts"><span style="flex:none">to</span><input type="time" id="nB" value="${s.nightEnd}" aria-label="Night mode ends"></div><div class="hint" id="nH"></div></fieldset></div>
   <div class="c one"><fieldset><legend>Data</legend><div class="bt"><button class="b p" id="dRes">${g.ev.ended ? 'Show results' : 'Results so far'}</button><button class="b" id="dEdit">Edit sessions</button><button class="b" id="dCsv">Export CSV</button><button class="b" id="dBak">Download backup</button><button class="b" id="dRest">Restore backup</button><button class="b d" id="dReset">Reset everything</button></div><input type="file" id="dFile" accept=".json,application/json" hidden></fieldset></div></div>`;
@@ -305,7 +305,13 @@ function drawSettings() {
     graceFrom = now(); stopMusic(); g.silenceMilestones(); again ? g.restartClock(now()) : g.startClock(now()); drawSettings(); toast(again ? 'Clock restarted' : 'Clock started');
   };
   o.el.querySelectorAll('[data-nm]').forEach(el => { el.oninput = () => { const v = el.value.trim(); if (v) { s.rowers[el.dataset.nm].name = v; dirty = true; refresh(true); } }; el.onchange = () => { el.value = s.rowers[el.dataset.nm].name; upd(); }; });
-  o.el.querySelectorAll('[data-col]').forEach(el => { el.oninput = () => { s.rowers[el.dataset.col].color = el.value; dirty = true; refresh(true); }; });
+  o.el.querySelectorAll('[data-col]').forEach(el => { el.oninput = () => { s.rowers[el.dataset.col].color = el.value; o.el.querySelector(`[data-hex="${el.dataset.col}"]`).value = el.value.toUpperCase(); dirty = true; refresh(true); }; });
+  o.el.querySelectorAll('[data-hex]').forEach(el => {
+    const r = s.rowers[el.dataset.hex], set = c => { r.color = c; o.el.querySelector(`[data-col="${el.dataset.hex}"]`).value = c; dirty = true; refresh(true); };
+    el.onfocus = () => el.select(); el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+    el.oninput = () => { const c = parseHex(el.value); if (c && el.value.replace('#', '').trim().length === 6) set(c); }; // three digits may still be growing into six
+    el.onchange = () => { const c = parseHex(el.value); if (c) { set(c); persist(); } else toast('Enter a hex color with 6 digits, for example #2A78D6.', 5000); el.value = r.color.toUpperCase(); };
+  });
   o.el.querySelectorAll('[data-cap]').forEach(el => { el.onchange = () => { s.captain = el.checked ? +el.dataset.cap : null; o.el.querySelectorAll('[data-cap]').forEach(x => { if (x !== el) x.checked = false; }); upd(); }; });
   o.el.querySelectorAll('[data-sw]').forEach(el => { el.onchange = () => { s[el.dataset.sw] = el.checked; nightHint(); upd(); }; });
   for (const [id, k] of [['nA', 'nightStart'], ['nB', 'nightEnd']]) $(id).onchange = e => { if (e.target.value) s[k] = e.target.value.slice(0, 5); else e.target.value = s[k]; nightHint(); upd(); };
