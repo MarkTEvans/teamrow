@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Team Row Challenge</title>
+<meta name="description" content="Live scoreboard for a four-person relay on one indoor rower.">
+<meta name="theme-color" content="#0b2b33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <h1 id="evName"></h1>
+    <button id="stopMusic" class="tb warn" hidden>Stop music</button>
+    <div id="status"></div>
+    <button id="pause" class="tb" hidden></button>
+    <button id="openSettings" class="tb">Settings</button>
+  </header>
+  <div id="names"></div>
+  <section id="totals" aria-label="Group totals">
+    <div class="tot"><span class="lb">Total meters</span><b id="teamM">0</b></div>
+    <div class="tot"><span class="lb" id="clockLb">Time left</span><b id="clock" role="timer"></b><span class="sub" id="clockSub"></span></div>
+  </section>
+  <section id="session" aria-label="Current session"></section>
+  <section id="carousel" aria-label="Charts">
+    <div id="view"><div id="pages">
+      <div class="page" id="pRace">
+        <div id="lanes"></div>
+        <div id="board"></div>
+      </div>
+      <div class="page chart" id="pHour"><div class="phead"><h2 id="hourT">Meters per hour</h2><div class="legend" id="hourL"></div></div><div class="plot" id="hourP"></div></div>
+      <div class="page chart" id="pGap"><div class="phead"><h2>Gap to goal</h2></div><div class="plot" id="gapP"></div></div>
+      <div class="page chart" id="pPace"><div class="two"><div class="col"><h2>Pace by session</h2><div class="plot" id="paceP"></div></div><div class="col"><h2>Rowing time</h2><div class="plot" id="donutP"></div></div></div></div>
+    </div></div>
+    <nav id="cnav"><button id="prev" aria-label="Previous page">‹</button><div id="dots"></div><button id="next" aria-label="Next page">›</button></nav>
+  </section>
+</div>
+<div id="nightTint" hidden></div>
+<div id="overlays"></div>
+<div id="alarm" hidden role="alert"></div>
+<canvas id="confetti" hidden></canvas>
+<div id="banner" hidden role="status"></div>
+<div id="count" hidden aria-live="assertive"></div>
+<div id="time" hidden></div>
+<div id="toasts"><div id="notice" hidden></div><div id="undo" hidden></div><div id="toast" hidden role="status"></div></div>
+<div id="ask" hidden role="dialog" aria-modal="true"></div>
+<div id="tip" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
