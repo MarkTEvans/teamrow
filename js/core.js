@@ -52,7 +52,7 @@ const blank = () => ({ m: 0, st: 0, cal: 0, ms: 0, b: {} });
 export function defaultSettings() {
   return {
     eventName: '', hours: 24, goal: 320000, machine: 'pm5',
-    alarm: true, alarmSound: true, autoResults: true, goalLane: true, dark: false,
+    alarm: true, alarmSound: true, autoResults: true, goalLane: true, dark: false, schedOn: false, schedChime: true, sched: [],
     night: true, nightStart: '23:00', nightEnd: '05:00',
     captainUnlocked: false, captain: null,
     rowers: [['Rower 1', '#2a78d6'], ['Rower 2', '#e2620e'], ['Rower 3', '#0c9a86'], ['Rower 4', '#b8328f']]
@@ -87,7 +87,8 @@ export function sanitize(raw) {
     eventName: String(S.eventName ?? '').slice(0, 40), hours: num(S.hours, 24, 0.05, 72), goal: num(S.goal, D.goal, 1, 1e8),
     machine: S.machine === 'ftms' ? 'ftms' : 'pm5',
     alarm: bool(S.alarm, true), alarmSound: bool(S.alarmSound, true), autoResults: bool(S.autoResults, true),
-    goalLane: bool(S.goalLane, true), dark: bool(S.dark, false), night: bool(S.night, true),
+    goalLane: bool(S.goalLane, true), dark: bool(S.dark, false), schedOn: bool(S.schedOn, false), schedChime: bool(S.schedChime, true),
+    sched: (Array.isArray(S.sched) ? S.sched : []).filter(t => t && rower(t.r) != null && typeof t.s === 'number' && isFinite(t.s) && t.s >= 0).slice(0, 2000).sort((a, b) => a.s - b.s).filter((t, i, L) => !i || t.s > L[i - 1].s).map(t => ({ r: t.r, s: Math.round(t.s) })), night: bool(S.night, true),
     nightStart: time(S.nightStart, D.nightStart), nightEnd: time(S.nightEnd, D.nightEnd),
     captainUnlocked: bool(S.captainUnlocked, false), captain: rower(S.captain),
     rowers: D.rowers.map((d, i) => {
@@ -310,6 +311,13 @@ export class Engine {
     const s = this.ev.sessions.find(x => x.id === id); if (!s || s.r === r) return;
     s.r = r; this.undoInfo = null; this._milestones(true); this.emit('change');
   }
+  // Where the schedule stands: the turn due now (cur), the next one, and times. null when the schedule is off.
+  schedule(now) {
+    const L = this.set.sched; if (!this.set.schedOn || !L.length || this.ev.ended) return null;
+    const e = this.elapsed(now); let i = -1; while (i + 1 < L.length && L[i + 1].s <= e) i++;
+    const cur = i >= 0 ? L[i] : null, next = L[i + 1] || null;
+    return { e, i, cur, next, toNext: next ? next.s - e : null, left: (next ? next.s : this.length) - e, late: cur ? e - cur.s : 0 };
+  }
   reset() { this.state.ev = freshEvent(); this.undoInfo = null; this.emit('change'); }
 
   // ---- statistics ----
@@ -395,6 +403,44 @@ export class Engine {
   }
 }
 function addTo(a, b) { a.m += b.m; a.st += b.st; a.cal += b.cal; a.ms += b.ms; for (const k in b.b) a.b[k] = (a.b[k] || 0) + b.b[k]; }
+
+// ---------- rowing schedule ----------
+// Time into the challenge: 0:20, 1:05:30, 23:40. Accepts what spreadsheets write back (0:20:00, 12:20:00 AM).
+export function parseClock(t) {
+  const m = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?\s*([AaPp][Mm])?$/.exec(String(t ?? '').trim()); if (!m) return null;
+  let h = +m[1]; if (m[4]) { if (h < 1 || h > 12) return null; h = (h % 12) + (/p/i.test(m[4]) ? 12 : 0); }
+  return ((h * 60 + +m[2]) * 60 + +(m[3] || 0)) * 1000;
+}
+export const fmtStart = ms => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}${s % 60 ? ':' + String(s % 60).padStart(2, '0') : ''}`; };
+// CSV with the columns Rower,Start. Returns the turns plus readable problems; nothing is used when there are errors.
+export function parseSchedule(text, names, lengthMs) {
+  const errs = [], list = [], low = names.map(n => n.trim().toLowerCase()); let dropped = 0, seen = 0;
+  const rows = String(text ?? '').replace(/^\ufeff/, '').split(/\r\n|\n|\r/);
+  rows.forEach((raw, k) => {
+    const cells = raw.split(/[,;\t]/).map(c => c.trim().replace(/^"(.*)"$/, '$1').trim());
+    if (!cells.join('')) return; seen++;
+    const [who, when] = cells, n = k + 1;
+    if (seen === 1 && parseClock(when) == null && /rower|name|who/i.test(who)) return; // header
+    if (list.length + errs.length >= 2000) return;
+    let r = low.indexOf(who.toLowerCase()); if (r < 0 && /^[1-4]$/.test(who)) r = +who - 1;
+    const s = parseClock(when);
+    if (r < 0) errs.push(`Line ${n}: “${who || '(empty)'}” is not one of the rowers (${names.join(', ')}).`);
+    if (s == null) errs.push(`Line ${n}: “${when || '(empty)'}” is not a start time like 0:20 or 13:40.`);
+    if (r < 0 || s == null) return;
+    const prev = list.at(-1);
+    if (prev && s <= prev.s) { errs.push(`Line ${n}: ${fmtStart(s)} is not later than the turn before it (${fmtStart(prev.s)}).`); return; }
+    if (s >= lengthMs) { dropped++; return; }
+    if (prev && prev.r === r) return; // same rower again: their turn simply carries on
+    list.push({ r, s });
+  });
+  if (!list.length && !errs.length) errs.push('The file has no turns. Each line needs a rower and a start time, like: Anna,0:40');
+  return { list, errs, dropped };
+}
+export function templateCSV(names, lengthMs) {
+  const turn = lengthMs >= 2 * HOUR ? 20 * MIN : Math.max(MIN, Math.round(lengthMs / 12 / MIN) * MIN), rows = ['Rower,Start'];
+  for (let s = 0, i = 0; s < lengthMs; s += turn, i++) rows.push(`${/[",]/.test(names[i % 4]) ? `"${names[i % 4].replace(/"/g, '')}"` : names[i % 4]},${fmtStart(s)}`);
+  return '\ufeff' + rows.join('\r\n') + '\r\n';
+}
 
 // Night window, may cross midnight. Equal times mean "never".
 export function nightNow(set, d) {

@@ -4,7 +4,7 @@ const CACHE = 'teamrow', FILES = ['./', 'index.html', 'manifest.webmanifest', 'c
   'js/app.js', 'js/core.js', 'js/erg.js', 'js/store.js', 'js/audio.js', 'js/charts.js', 'js/results.js',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/baloo-2-latin-600-normal.woff2', 'fonts/baloo-2-latin-800-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask-512.png',
-  'sounds/alarm.mp3', 'sounds/fanfare.mp3', 'sounds/finale.mp3'];
+  'sounds/alarm.mp3', 'sounds/fanfare.mp3', 'sounds/finale.mp3', 'sounds/chime.mp3'];
 const same = (a, b) => { if (a.byteLength !== b.byteLength) return false; const x = new Uint8Array(a), y = new Uint8Array(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
 async function refresh() {
   const c = await caches.open(CACHE);

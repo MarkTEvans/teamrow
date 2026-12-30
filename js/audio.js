@@ -1,6 +1,6 @@
 // Plays the three sound files in /sounds. They are loaded up front so they also work offline.
 const el = {};
-for (const n of ['alarm', 'fanfare', 'finale']) {
+for (const n of ['alarm', 'fanfare', 'finale', 'chime']) {
   const a = el[n] = new Audio(); a.preload = 'auto'; a.src = `sounds/${n}.mp3`;
   fetch(a.src).then(r => (r.ok ? r.blob() : Promise.reject())).then(b => { if (a.paused) a.src = URL.createObjectURL(b); }).catch(() => {});
 }
@@ -22,6 +22,7 @@ export function fanfare() {
     a.play().then(() => { t = setTimeout(end, ((isFinite(a.duration) ? a.duration : 30) + 1) * 1000); }).catch(() => { a.onended = a.onerror = a.onpause = null; t = setTimeout(res, 6000); });
   });
 }
+export function chime() { const a = el.chime; a.currentTime = 0; a.play().catch(() => {}); }
 export function stopFanfare() { el.fanfare.pause(); }
 export function finale(onEnd) {
   const a = el.finale; a.currentTime = 0; a.onended = onEnd;

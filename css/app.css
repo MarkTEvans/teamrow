@@ -42,6 +42,11 @@ body.music #top{z-index:60}
 .lb{font-size:15px;color:var(--soft);white-space:nowrap}
 .tot b{font:700 calc(clamp(34px,4.7vw,62px)*var(--k))/1 var(--num);white-space:nowrap}
 .sub{font-size:14px;color:var(--soft);white-space:nowrap}
+#sched{grid-column:1/-1;font:700 calc(19px*var(--k))/1.2 var(--num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 10px;border-radius:6px;background:var(--water);color:var(--ink)}
+#sched.now{background:var(--c);color:var(--ci)}#sched.late{background:var(--down);color:#fff}
+#session h2{display:flex;justify-content:space-between;gap:12px}#session h2 .hn{overflow:hidden;text-overflow:ellipsis}#session h2 .tl{flex:none;font-weight:600}
+.nm.due{animation:due 1s steps(1) infinite}@keyframes due{50%{background:var(--c);color:var(--ci)}}.nm.due small{color:inherit}
+#ask p{white-space:pre-line}
 #totals.red #clock{color:var(--down);animation:pulse 1s ease-in-out infinite}
 #totals.paused #clock{color:var(--soft)}
 #totals.paused #clockSub{align-self:start;background:repeating-linear-gradient(-45deg,var(--buoy) 0 10px,#ffd964 10px 20px);color:#0b2b33;font-weight:700;padding:1px 10px;border-radius:4px}
@@ -240,7 +245,7 @@ body.captain .ovh,body.captain th{background:#fff5fd}body.captain tfoot td{backg
 @keyframes heart{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:1}100%{opacity:0;transform:translate(-110px,-10px) scale(1.15)}}
 .spark{position:absolute;font-size:15px;line-height:1;color:#b98500;animation:spark 1.6s ease-in-out infinite}
 @keyframes spark{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.1)}}
-@media(prefers-reduced-motion:reduce){body.captain,.heart,.spark,.boat.row *{animation:none!important}.heart,.spark{opacity:.8}.heart~.heart{display:none}#pages.snap{transition:none}}
+@media(prefers-reduced-motion:reduce){.nm.due{animation:none;box-shadow:inset 0 0 0 5px var(--c)}body.captain,.heart,.spark,.boat.row *{animation:none!important}.heart,.spark{opacity:.8}.heart~.heart{display:none}#pages.snap{transition:none}}
 @media(max-width:620px){body.captain #top h1{font-size:13px}body.captain .lane .ln,body.captain .lane .rt{font-size:13px}}
 
 /* Dark mode (Settings > Options). Captain mode keeps its own pastel look. */

@@ -1,4 +1,4 @@
-import { Engine, defaultState, sanitize, fmtM, fmtPace, fmtDur, fmtClock, fmtHM, pace, signed, parseHex, nightNow, UNDO_MS } from './core.js';
+import { Engine, defaultState, sanitize, fmtM, fmtPace, fmtDur, fmtClock, fmtHM, pace, signed, parseHex, nightNow, UNDO_MS, parseSchedule, templateCSV, fmtStart } from './core.js';
 import { Erg } from './erg.js';
 import * as store from './store.js';
 import * as snd from './audio.js';
@@ -42,11 +42,11 @@ wake(); addEventListener('pointerdown', wake, true);
 
 // ---------- small messages ----------
 let toastT; function toast(m, ms = 3200) { txt($('toast'), m); show($('toast'), true); clearTimeout(toastT); toastT = setTimeout(() => show($('toast'), false), ms); }
-function ask(title, body, ok, danger) {
+function ask(title, body, ok, danger, solo) {
   return new Promise(res => {
-    const a = $('ask'); a.innerHTML = `<div><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row"><button class="b" id="askNo">Cancel</button><button class="b ${danger ? 'd' : 'p'}" id="askYes">${esc(ok)}</button></div></div>`;
-    show(a, true); $('askNo').focus(); ask.done = v => { show(a, false); ask.done = null; res(v); };
-    $('askNo').onclick = () => ask.done?.(false); $('askYes').onclick = () => ask.done?.(true);
+    const a = $('ask'); a.innerHTML = `<div><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row">${solo ? '' : '<button class="b" id="askNo">Cancel</button>'}<button class="b ${danger ? 'd' : 'p'}" id="askYes">${esc(ok)}</button></div></div>`;
+    show(a, true); ($('askNo') || $('askYes')).focus(); ask.done = v => { show(a, false); ask.done = null; res(v); };
+    if ($('askNo')) $('askNo').onclick = () => ask.done?.(false); $('askYes').onclick = () => ask.done?.(true);
   });
 }
 
@@ -149,8 +149,8 @@ function drawSession(st) {
   }
   const R = st.rowers[s.r], x = R.sessions.find(q => q.id === s.id);
   el.className = ''; el.style.setProperty('--c', R.color); el.style.setProperty('--ci', dashInk(R.color));
-  if (!el.querySelector('.vals')) html(el, `<h2></h2><div class="vals">${['Session meters', 'Rowing time', 'Average pace', 'Strokes per minute'].map(l => `<div class="v"><span>${l}</span><b></b><small></small></div>`).join('')}</div>`);
-  txt(el.querySelector('h2'), `${R.name}, session ${x.no}`); const b = el.querySelectorAll('b'), sm = el.querySelectorAll('small');
+  if (!el.querySelector('.vals')) html(el, `<h2><span class="hn"></span><span class="tl"></span></h2><div class="vals">${['Session meters', 'Rowing time', 'Average pace', 'Strokes per minute'].map(l => `<div class="v"><span>${l}</span><b></b><small></small></div>`).join('')}</div>`);
+  txt(el.querySelector('.hn'), `${R.name}, session ${x.no}`); const sc = g.schedule(now()); txt(el.querySelector('.tl'), sc?.cur && sc.cur.r === s.r ? (sc.next ? `${fmtDur(Math.ceil(sc.left / 1000 - 1e-6) * 1000)} left in turn` : 'Last turn') : ''); const b = el.querySelectorAll('b'), sm = el.querySelectorAll('small');
   txt(b[0], fmtM(x.m)); txt(b[1], fmtDur(x.ms)); txt(b[2], x.m >= 10 ? fmtPace(x.pace) : '–'); txt(b[3], x.st >= 2 ? x.spm.toFixed(1) : '–');
   txt(sm[1], `total ${fmtDur(R.ms)}`); txt(sm[2], 'per 500 m');
 }
@@ -293,7 +293,8 @@ function drawSettings() {
   <div class="c"><fieldset><legend>Rowers</legend>${s.rowers.map((r, i) => `<div class="f rw"><input type="color" data-col="${i}" value="${r.color}" aria-label="Color of rower ${i + 1}"><input type="text" class="hex" data-hex="${i}" maxlength="7" value="${r.color.toUpperCase()}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Hex color of rower ${i + 1}"><input type="text" data-nm="${i}" maxlength="14" value="${esc(r.name)}" aria-label="Name of rower ${i + 1}">${s.captainUnlocked ? `<label class="cb"><input type="checkbox" data-cap="${i}" ${s.captain === i ? 'checked' : ''}>Captain</label>` : ''}</div>`).join('')}</fieldset>
   <fieldset><legend>Options</legend>${sw('alarm', 'Connection alarm')}${sw('alarmSound', 'Alarm sound')}${sw('autoResults', 'Show results at the end')}${sw('goalLane', 'Goal lane')}${sw('dark', 'Dark mode')}${sw('night', 'Night mode')}
     <div class="f"><input type="time" id="nA" value="${s.nightStart}" aria-label="Night mode starts"><span style="flex:none">to</span><input type="time" id="nB" value="${s.nightEnd}" aria-label="Night mode ends"></div><div class="hint" id="nH"></div></fieldset></div>
-  <div class="c one"><fieldset><legend>Data</legend><div class="bt"><button class="b p" id="dRes">${g.ev.ended ? 'Show results' : 'Results so far'}</button><button class="b" id="dEdit">Edit sessions</button><button class="b" id="dCsv">Export CSV</button><button class="b" id="dBak">Download backup</button><button class="b" id="dRest">Restore backup</button><button class="b d" id="dReset">Reset everything</button></div><input type="file" id="dFile" accept=".json,application/json" hidden></fieldset></div></div>`;
+  <div class="c one"><fieldset><legend>Data</legend><div class="bt"><button class="b p" id="dRes">${g.ev.ended ? 'Show results' : 'Results so far'}</button><button class="b" id="dEdit">Edit sessions</button><button class="b" id="dCsv">Export CSV</button><button class="b" id="dBak">Download backup</button><button class="b" id="dRest">Restore backup</button><button class="b d" id="dReset">Reset everything</button></div><input type="file" id="dFile" accept=".json,application/json" hidden></fieldset>
+  <fieldset><legend>Schedule</legend>${sw('schedOn', 'Rowing schedule')}${sw('schedChime', 'Changeover chime')}<div class="bt"><button class="b" id="sImp">Import schedule</button><button class="b" id="sTpl">Download template</button></div><div class="hint" id="sH"></div><input type="file" id="sFile" accept=".csv,text/csv,text/plain" hidden></fieldset></div></div>`;
   drawErg(); nightHint();
   const upd = () => { persist(); refresh(true); };
   $('sName').oninput = e => { s.eventName = e.target.value; dirty = true; refresh(true); };
@@ -315,6 +316,17 @@ function drawSettings() {
   o.el.querySelectorAll('[data-cap]').forEach(el => { el.onchange = () => { s.captain = el.checked ? +el.dataset.cap : null; o.el.querySelectorAll('[data-cap]').forEach(x => { if (x !== el) x.checked = false; }); upd(); }; });
   o.el.querySelectorAll('[data-sw]').forEach(el => { el.onchange = () => { s[el.dataset.sw] = el.checked; nightHint(); upd(); }; });
   for (const [id, k] of [['nA', 'nightStart'], ['nB', 'nightEnd']]) $(id).onchange = e => { if (e.target.value) s[k] = e.target.value.slice(0, 5); else e.target.value = s[k]; nightHint(); upd(); };
+  schedHint();
+  $('sTpl').onclick = () => { download(new Blob([templateCSV(s.rowers.map(r => r.name), g.length)], { type: 'text/csv;charset=utf-8' }), 'TeamRow-schedule-template.csv'); toast('Template saved to your downloads'); };
+  $('sImp').onclick = () => $('sFile').click();
+  $('sFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const p = parseSchedule(await f.text(), s.rowers.map(r => r.name), g.length);
+    if (p.errs.length) { await ask('Schedule not loaded', p.errs.slice(0, 6).join('\n') + (p.errs.length > 6 ? `\n…and ${p.errs.length - 6} more` : ''), 'OK', false, true); return; }
+    s.sched = p.list; s.schedOn = true; schedChimed = null; persist(); drawSettings(); refresh(true);
+    toast(`Schedule loaded: ${p.list.length} turns` + (p.dropped ? `. ${p.dropped} after the end of the challenge left out.` : ''), 6000);
+  };
+  const so = o.el.querySelector('[data-sw="schedOn"]'); so.addEventListener('change', () => { if (so.checked && !s.sched.length) { so.checked = s.schedOn = false; persist(); toast('Import a schedule first'); $('sFile').click(); } schedHint(); });
   $('dRes').onclick = openResults; $('dEdit').onclick = openEdit;
   $('dCsv').onclick = () => { download(new Blob([g.csv(now())], { type: 'text/csv;charset=utf-8' }), `${slug(g.eventName)}-${day()}.csv`); toast('CSV saved to your downloads'); };
   $('dBak').onclick = () => { persist(); download(new Blob([JSON.stringify(g.state)], { type: 'application/json' }), `TeamRow-backup-${day()}.json`); toast('Backup saved to your downloads'); };
@@ -326,6 +338,10 @@ function drawSettings() {
     adopt(st); drawSettings(); toast('Backup restored', 4000);
   };
   $('dReset').onclick = async () => { if (!await ask('Reset everything?', 'This erases all rowing data, sessions and the clock, and it can’t be undone. Names, colors, options, event name and goal stay.', 'Erase rowing data', true)) return; stopMusic(); stopCelebrations(); show($('notice'), false); show($('undo'), false); g.reset(); drawSettings(); toast('Rowing data erased. Ready for a new challenge.', 4500); };
+}
+function schedHint() {
+  const L = g.set.sched, el = $('sH'); if (!el) return;
+  txt(el, !L.length ? 'No schedule loaded. Download the template to start.' : `${L.length} turns, ${name(L[0].r)} at ${fmtStart(L[0].s)} to ${name(L.at(-1).r)} at ${fmtStart(L.at(-1).s)}` + (g.set.schedOn ? '' : '. Turned off.'));
 }
 const autoName = () => { const n = g.set.eventName; g.set.eventName = ''; const a = g.eventName; g.set.eventName = n; return a; };
 function drawErg() {
@@ -390,6 +406,26 @@ $('alarm').onclick = e => { if (e.target.closest('[data-snooze]')) { snooze = no
 let taps = [];
 $('totals').addEventListener('click', () => { const t = now(); taps = taps.filter(x => t - x < 3000); taps.push(t); if (taps.length >= 7) { taps = []; g.set.captainUnlocked = !g.set.captainUnlocked; persist(); toast(g.set.captainUnlocked ? 'Captain Mode Activated' : 'Captain Mode Deactivated', 2500); refresh(true); } });
 
+// ---------- rowing schedule ----------
+let schedChimed = null;
+function drawSched(t) {
+  const sc = g.schedule(t), el = $('sched'), a = g.activeRower; let flash = null, cls = '', msg = '', c = null;
+  if (sc) {
+    const { cur, next } = sc;
+    if (!g.started) msg = `First up: ${name((cur || next).r)}`;
+    else if (cur && a !== cur.r) { c = cur.r; flash = cur.r; if (sc.late < 60000) { cls = 'now'; msg = `${name(cur.r)}’s turn now`; } else { cls = 'late'; msg = `${name(cur.r)} is ${fmtDur(sc.late)} late`; } }
+    else if (next) {
+      msg = `Up next: ${name(next.r)} in ${fmtDur(Math.ceil(sc.toNext / 1000 - 1e-6) * 1000)}`;
+      if (sc.toNext <= 60000 && a !== next.r && g.running) {
+        flash = next.r; cls = 'now'; c = next.r;
+        if (schedChimed !== sc.i + 1) { schedChimed = sc.i + 1; if (g.set.schedChime) snd.chime(); }
+      }
+    } else msg = cur ? `Last turn: ${name(cur.r)} until the end` : '';
+  }
+  show(el, !!msg); txt(el, msg); el.className = cls;
+  if (c != null) { el.style.setProperty('--c', color(c)); el.style.setProperty('--ci', dashInk(color(c))); }
+  nm.forEach((b, i) => b.classList.toggle('due', i === flash && !g.paused));
+}
 // ---------- main loop ----------
 function drawClock() {
   const t = now(); g.tick(t); const rem = g.remaining(t), s = fmtClock(rem), T = $('totals'), live = g.started && !g.ev.ended;
@@ -407,7 +443,7 @@ function refresh(force) {
   drawClock(); txt($('teamM'), fmtM(st.team.m));
   show($('pause'), g.started && !g.ev.ended); if (pauseAsk && t > pauseAsk) pauseAsk = 0; txt($('pause'), g.paused ? 'Resume' : pauseAsk ? 'Tap again to pause' : 'Pause'); $('pause').classList.toggle('warn', g.paused || !!pauseAsk);
   nm.forEach((b, i) => { const a = i === on; b.style.setProperty('--c', color(i)); b.style.setProperty('--ci', dashInk(color(i))); b.style.setProperty('--fk', Math.min(1, 10 / name(i).length)); b.classList.toggle('on', a); b.classList.toggle('locked', g.paused || g.ev.ended); b.setAttribute('aria-pressed', a); txt(b.children[1], name(i)); txt(b.children[2], g.paused ? (a ? 'Rowing, paused' : 'Locked while paused') : g.ev.ended ? 'Finished' : a ? 'Rowing now' : 'Hold to row'); });
-  drawSession(st); drawRace(st, cap); drawStatus(); if (!g.canUndo(t)) show($('undo'), false);
+  drawSched(t); drawSession(st); drawRace(st, cap); drawStatus(); if (!g.canUndo(t)) show($('undo'), false);
   if (cur && t - lastTouch > 30000 && !drag) go(0); else if (changed || force || (cur && t - chartAt > 2000)) drawCharts(changed);
   ovs.slice().forEach(o => o.draw?.());
 }
