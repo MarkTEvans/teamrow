@@ -407,7 +407,7 @@ let taps = [];
 $('totals').addEventListener('click', () => { const t = now(); taps = taps.filter(x => t - x < 3000); taps.push(t); if (taps.length >= 7) { taps = []; g.set.captainUnlocked = !g.set.captainUnlocked; persist(); toast(g.set.captainUnlocked ? 'Captain Mode Activated' : 'Captain Mode Deactivated', 2500); refresh(true); } });
 
 // ---------- rowing schedule ----------
-let schedChimed = null;
+let schedChimed = null; const HEADS_UP = 30000; // flash and chime this long before a changeover
 function drawSched(t) {
   const sc = g.schedule(t), el = $('sched'), a = g.activeRower; let flash = null, cls = '', msg = '', c = null;
   if (sc) {
@@ -416,7 +416,7 @@ function drawSched(t) {
     else if (cur && a !== cur.r) { c = cur.r; flash = cur.r; if (sc.late < 60000) { cls = 'now'; msg = `${name(cur.r)}’s turn now`; } else { cls = 'late'; msg = `${name(cur.r)} is ${fmtDur(sc.late)} late`; } }
     else if (next) {
       msg = `Up next: ${name(next.r)} in ${fmtDur(Math.ceil(sc.toNext / 1000 - 1e-6) * 1000)}`;
-      if (sc.toNext <= 60000 && a !== next.r && g.running) {
+      if (sc.toNext <= HEADS_UP && a !== next.r && g.running) {
         flash = next.r; cls = 'now'; c = next.r;
         if (schedChimed !== sc.i + 1) { schedChimed = sc.i + 1; if (g.set.schedChime) snd.chime(); }
       }
